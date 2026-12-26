@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>صلاحيتي — مراقبة تاريخ صلاحية المنتجات</title>
+  <meta name="description" content="تطبيق عربي قابل للتثبيت على أندرويد لتصوير المنتجات ومراقبة تواريخ الصلاحية مع تقسيم حسب الفئة وتنبيهات وإشعارات ذكية." />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="صلاحيتي" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="./icons/icon-192.png" alt="شعار صلاحيتي" />
+        </div>
+        <div style="min-width:0;">
+          <h1 class="truncate">صلاحيتي — مراقب الصلاحية</h1>
+          <p id="headerSubtitle" class="truncate">اليوم: —</p>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button id="btnNotifQuick" type="button" class="btn btn-icon" title="إعدادات الإشعارات">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+        </button>
+        <button id="btnThemeToggle" type="button" class="btn btn-icon" title="تبديل المظهر الفاتح / الداكن">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <button id="btnExportCsv" type="button" class="btn desktop-only" title="تصدير Excel CSV">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          تصدير CSV
+        </button>
+        <button id="btnOpenAdd" type="button" class="btn btn-primary desktop-only">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          إضافة / تصوير منتج
+        </button>
+      </div>
+    </header>
+
+    <!-- Android Install Banner -->
+    <div id="installBanner" class="install-banner hidden no-print">
+      <div>
+        <strong>ثبّت تطبيق "صلاحيتي" على هاتفك الأندرويد</strong>
+        <p>يعمل بدون إنترنت، يدعم تصوير المنتجات بالكاميرا مباشرة، ويصلك بتنبيهات الصلاحية.</p>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="btnInstallBanner" type="button" class="btn btn-primary btn-sm">تثبيت التطبيق</button>
+        <button id="btnDismissInstall" type="button" class="btn btn-sm">لاحقاً</button>
+      </div>
+    </div>
+
+    <!-- Summary KPIs -->
+    <section class="stats-grid" aria-label="ملخص الحالة">
+      <button type="button" data-quick-status="expired" class="card card-hover stat-card">
+        <div class="stat-top"><span>منتهي الصلاحية</span><span class="dot" style="background:var(--error);"></span></div>
+        <div class="stat-bottom">
+          <span id="statExpired" class="stat-value tabular" style="color:var(--error);">0</span>
+          <span id="statExpiredUnits" class="stat-sub tabular">0 وحدة</span>
+        </div>
+      </button>
+      <button type="button" data-quick-status="soon" class="card card-hover stat-card">
+        <div class="stat-top"><span id="statSoonLabel">ينتهي خلال 14 يوم</span><span class="dot" style="background:var(--warning);"></span></div>
+        <div class="stat-bottom">
+          <span id="statSoon" class="stat-value tabular" style="color:var(--warning);">0</span>
+          <span id="statTodayBadge" class="stat-sub tabular">0 اليوم</span>
+        </div>
+      </button>
+      <button type="button" data-quick-status="fresh" class="card card-hover stat-card">
+        <div class="stat-top"><span>سليم الصلاحية</span><span class="dot" style="background:var(--success);"></span></div>
+        <div class="stat-bottom">
+          <span id="statFresh" class="stat-value tabular" style="color:var(--success);">0</span>
+          <span id="statFreshPct" class="stat-sub tabular">0%</span>
+        </div>
+      </button>
+      <button type="button" data-quick-status="all" class="card card-hover stat-card">
+        <div class="stat-top"><span>إجمالي المنتجات</span><span class="dot" style="background:var(--primary);"></span></div>
+        <div class="stat-bottom">
+          <span id="statTotal" class="stat-value tabular">0</span>
+          <span id="statTotalUnits" class="stat-sub tabular">0 وحدة</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- Desktop Tabs -->
+    <nav class="top-tabs no-print" role="tablist" aria-label="أقسام التطبيق">
+      <button type="button" class="tab-btn active" data-tab="products" role="tab">المنتجات</button>
+      <button type="button" class="tab-btn" data-tab="alerts" role="tab">
+        التنبيهات والمخططات
+        <span id="navAlertCount" class="badge badge-error hidden tabular">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="history" role="tab">السجل</button>
+      <button type="button" class="tab-btn" data-tab="settings" role="tab">الإعدادات والتثبيت</button>
+    </nav>
+
+    <!-- TAB: PRODUCTS -->
+    <main id="tab-products" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card toolbar no-print">
+        <div class="toolbar-row">
+          <div class="search-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="searchInput" type="search" class="input" placeholder="ابحث بالاسم، الباركود، التشغيلة، أو الموقع..." />
+          </div>
+          <button id="btnToggleFilters" type="button" class="btn mobile-only">تصفية</button>
+        </div>
+
+        <div class="toolbar-row" style="justify-content:space-between; flex-wrap:wrap;">
+          <div class="segmented" role="group" aria-label="طريقة العرض والتقسيم">
+            <button id="viewGroupedBtn" type="button" class="seg-btn active">حسب الفئة</button>
+            <button id="viewGridBtn" type="button" class="seg-btn">بطاقات</button>
+            <button id="viewListBtn" type="button" class="seg-btn">جدول</button>
+          </div>
+          <div id="groupActionsWrap" style="display:flex; gap:6px;">
+            <button id="btnExpandAll" type="button" class="btn btn-sm">توسيع الكل</button>
+            <button id="btnCollapseAll" type="button" class="btn btn-sm">طي الكل</button>
+          </div>
+        </div>
+
+        <div id="filterPanel" class="filter-panel collapsed-mobile">
+          <div class="chips" id="statusChips">
+            <button type="button" data-status="all" class="chip active">الكل</button>
+            <button type="button" data-status="expired" class="chip">منتهي</button>
+            <button type="button" data-status="today" class="chip">ينتهي اليوم</button>
+            <button type="button" data-status="soon" class="chip">قريب الانتهاء</button>
+            <button type="button" data-status="fresh" class="chip">سليم</button>
+            <button type="button" data-status="opened" class="chip">مفتوح</button>
+            <button type="button" data-status="with_photo" class="chip">بصورة</button>
+          </div>
+
+          <div class="filter-selects">
+            <select id="categoryFilter" class="input" aria-label="تصفية حسب الفئة">
+              <option value="all">جميع الفئات</option>
+            </select>
+            <select id="locationFilter" class="input" aria-label="تصفية حسب الموقع">
+              <option value="all">جميع المواقع</option>
+            </select>
+            <select id="sortSelect" class="input" aria-label="الترتيب">
+              <option value="expiry_asc">الأقرب للانتهاء</option>
+              <option value="expiry_desc">الأبعد للانتهاء</option>
+              <option value="name_asc">الاسم (أ - ي)</option>
+              <option value="qty_desc">الأكثر كمية</option>
+              <option value="created_desc">الأحدث إضافة</option>
+            </select>
+            <button id="btnResetFilters" type="button" class="btn btn-sm hidden">إعادة تعيين</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="meta-bar">
+        <span id="resultCount">عرض 0 منتج</span>
+        <span id="activeThresholdNote" class="tabular">حد التنبيه الافتراضي: 14 يوم</span>
+      </div>
+
+      <div id="productsContainer" style="display:flex; flex-direction:column; gap:12px;"></div>
+    </main>
+
+    <!-- TAB: ALERTS -->
+    <section id="tab-alerts" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="two-col">
+        <div class="card panel">
+          <div>
+            <h2>توزيع انتهاء الصلاحية حسب المدة</h2>
+            <p class="panel-desc">المنتجات المنتهية والمتوقع انتهاؤها في كل فترة</p>
+          </div>
+          <div id="forecastChart" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+        <div class="card panel">
+          <div>
+            <h2>حالة الصلاحية حسب الفئة</h2>
+            <p class="panel-desc">مقارنة السليم والقريب والمنتهي داخل كل فئة</p>
+          </div>
+          <div id="categoryChart" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+      </div>
+      <div id="urgentGroups" style="display:flex; flex-direction:column; gap:12px;"></div>
+    </section>
+
+    <!-- TAB: HISTORY -->
+    <section id="tab-history" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="three-col">
+        <div class="card panel">
+          <span style="font-size:12px; color:var(--muted);">تم استهلاكها في الوقت المناسب</span>
+          <span id="histConsumed" class="stat-value tabular" style="color:var(--success);">0</span>
+        </div>
+        <div class="card panel">
+          <span style="font-size:12px; color:var(--muted);">تم التخلص منها (هدر)</span>
+          <span id="histDisposed" class="stat-value tabular" style="color:var(--error);">0</span>
+        </div>
+        <div class="card panel">
+          <span style="font-size:12px; color:var(--muted);">نسبة الاستفادة وتجنب الهدر</span>
+          <span id="histEfficiency" class="stat-value tabular" style="color:var(--primary);">—</span>
+        </div>
+      </div>
+
+      <div class="card" style="overflow:hidden;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border);">
+          <div>
+            <h2 style="margin:0; font-size:14.5px;">سجل الاستهلاك والتخلص</h2>
+            <p class="panel-desc">يتتبع المنتجات المستخدمة أو التالفة لتقليل الهدر</p>
+          </div>
+          <button id="btnClearHistory" type="button" class="btn btn-sm">مسح السجل</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- TAB: SETTINGS, NOTIFICATIONS & ANDROID INSTALL -->
+    <section id="tab-settings" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="two-col">
+        <!-- Notifications Control Panel -->
+        <div class="card panel">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+            <div>
+              <h2>إشعارات الصلاحية</h2>
+              <p class="panel-desc">استلام إشعارات على الهاتف أو المتصفح للمنتجات العاجلة</p>
+            </div>
+            <span id="notifStatusBadge" class="badge badge-neutral">غير مفعّلة</span>
+          </div>
+
+          <div class="setting-row">
+            <label for="notifEnabledToggle">
+              تفعيل إشعارات انتهاء الصلاحية
+              <small>يطلب إذن الإشعارات ويعمل مع Service Worker على أندرويد</small>
+            </label>
+            <input id="notifEnabledToggle" type="checkbox" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <label for="notifExpiredToggle">تنبيه بالمنتجات المنتهية الصلاحية</label>
+            <input id="notifExpiredToggle" type="checkbox" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <label for="notifTodayToggle">تنبيه بالمنتجات التي تنتهي اليوم</label>
+            <input id="notifTodayToggle" type="checkbox" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <label for="notifSoonToggle">تنبيه بالمنتجات القريبة من الانتهاء</label>
+            <input id="notifSoonToggle" type="checkbox" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <label for="notifTimeInput">
+              وقت التذكير المفضل
+              <small>يُستخدم عند الفحص اليومي التلقائي</small>
+            </label>
+            <input id="notifTimeInput" type="time" value="09:00" class="input tabular" style="width:120px; padding:6px 8px;" />
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button id="btnRequestNotif" type="button" class="btn btn-primary btn-sm">تفعيل / طلب الإذن</button>
+            <button id="btnTestNotif" type="button" class="btn btn-sm">إرسال إشعار تجريبي</button>
+            <button id="btnCheckNotifNow" type="button" class="btn btn-warning btn-sm">فحص وإشعار الآن</button>
+          </div>
+          <p id="notifHelperText" style="margin:0; font-size:12px; color:var(--muted);"></p>
+        </div>
+
+        <!-- Android Install & Alert Days -->
+        <div class="card panel">
+          <div>
+            <h2>تثبيت التطبيق على أندرويد</h2>
+            <p class="panel-desc">حوّل "صلاحيتي" إلى تطبيق مستقل على شاشتك الرئيسية يعمل بدون إنترنت</p>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong style="font-size:13px;">حالة التطبيق</strong>
+              <small id="pwaStatusText">جاهز للتثبيت عند فتحه عبر HTTPS أو localhost</small>
+            </div>
+            <button id="btnInstallSettings" type="button" class="btn btn-primary btn-sm">تثبيت / شرح</button>
+          </div>
+
+          <div style="border-top:1px solid var(--border-soft); padding-top:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label for="defaultThresholdRange" style="font-size:13px; font-weight:700;">فترة التحذير الافتراضية</label>
+              <span id="defaultThresholdReadout" class="badge badge-warning tabular">14 يوم</span>
+            </div>
+            <input id="defaultThresholdRange" type="range" min="1" max="90" value="14" style="width:100%; accent-color:var(--primary);" />
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button type="button" data-preset-days="3" class="btn btn-sm preset-days-btn">3 أيام</button>
+              <button type="button" data-preset-days="7" class="btn btn-sm preset-days-btn">أسبوع</button>
+              <button type="button" data-preset-days="14" class="btn btn-sm preset-days-btn">أسبوعان</button>
+              <button type="button" data-preset-days="30" class="btn btn-sm preset-days-btn">شهر</button>
+              <button type="button" data-preset-days="60" class="btn btn-sm preset-days-btn">شهران</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Categories Management -->
+        <div class="card panel">
+          <div>
+            <h2>إدارة الفئات</h2>
+            <p class="panel-desc">تُستخدم لتقسيم المنتجات في العرض الرئيسي والتقارير</p>
+          </div>
+          <form id="addCategoryForm" style="display:flex; gap:8px;">
+            <input id="newCategoryInput" type="text" class="input" placeholder="اسم الفئة الجديدة..." />
+            <button type="submit" class="btn btn-primary">إضافة</button>
+          </form>
+          <div id="categoriesTags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+
+        <!-- Locations Management -->
+        <div class="card panel">
+          <div>
+            <h2>إدارة مواقع التخزين</h2>
+            <p class="panel-desc">مثل: الثلاجة، الفريزر، خزانة المطبخ، المستودع، الصيدلية</p>
+          </div>
+          <form id="addLocationForm" style="display:flex; gap:8px;">
+            <input id="newLocationInput" type="text" class="input" placeholder="اسم موقع التخزين..." />
+            <button type="submit" class="btn btn-primary">إضافة</button>
+          </form>
+          <div id="locationsTags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+
+        <!-- Backup & Export -->
+        <div class="card panel" style="grid-column: 1 / -1;">
+          <div>
+            <h2>النسخ الاحتياطي والتصدير</h2>
+            <p class="panel-desc">يتم حفظ البيانات والصور محلياً على جهازك داخل IndexedDB / localStorage</p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button id="btnExportCsv2" type="button" class="btn">تصدير Excel (CSV)</button>
+            <button id="btnExportJson" type="button" class="btn">تصدير نسخة JSON (مع الصور)</button>
+            <label class="btn btn-primary">
+              استيراد نسخة JSON
+              <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="btnPrint" type="button" class="btn">طباعة تقرير الجرد</button>
+            <button id="btnRestoreDemo" type="button" class="btn">استعادة بيانات تجريبية</button>
+            <button id="btnDeleteAll" type="button" class="btn btn-danger">حذف جميع المنتجات</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Mobile Floating Action Button (Quick Add / Photo) -->
+  <button id="fabAdd" type="button" class="fab no-print" title="إضافة أو تصوير منتج" aria-label="إضافة أو تصوير منتج">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+      <circle cx="12" cy="13" r="4"></circle>
+    </svg>
+  </button>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav no-print" aria-label="التنقل السفلي">
+    <button type="button" class="bnav-btn active" data-tab="products">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+      </svg>
+      <span>المنتجات</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="alerts">
+      <span id="bnavAlertCount" class="bnav-dot hidden tabular">0</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span>التنبيهات</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="history">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <path d="M3 3v5h5"></path>
+        <path d="M12 7v5l4 2"></path>
+      </svg>
+      <span>السجل</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="settings">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>الإعدادات</span>
+    </button>
+  </nav>
+
+  <!-- Add / Edit Product Modal (with Camera Photo Capture) -->
+  <div id="productModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="modalTitle">إضافة منتج جديد</h2>
+        <button id="btnCloseModal" type="button" class="btn btn-icon btn-sm" aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="productForm" class="modal-body">
+        <input type="hidden" id="editId" />
+
+        <div id="formPreviewBanner" class="badge badge-neutral" style="justify-content:space-between; width:100%; border-radius:11px; padding:9px 12px;">
+          <span id="formPreviewText">اختر تاريخ الانتهاء لمعاينة حالة الصلاحية</span>
+          <span id="formPreviewDays" class="tabular"></span>
+        </div>
+
+        <!-- Product Photo Capture Box -->
+        <div class="photo-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="font-size:12.5px;">صورة المنتج (اختياري)</strong>
+            <span style="font-size:11.5px; color:var(--muted);">تُضغط وتُحفظ محلياً</span>
+          </div>
+
+          <div class="photo-preview-row">
+            <img id="photoPreviewImg" class="photo-preview-img hidden" alt="معاينة صورة المنتج" />
+            <div id="photoPreviewEmpty" class="photo-preview-img" style="display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:11.5px;">لا توجد صورة</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; flex:1;">
+              <button id="btnOpenLiveCamera" type="button" class="btn btn-primary btn-sm">تصوير بالكاميرا</button>
+              <label class="btn btn-sm">
+                كاميرا الهاتف
+                <input id="inputCameraFile" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="btn btn-sm">
+                من المعرض
+                <input id="inputGalleryFile" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="btnRemovePhoto" type="button" class="btn btn-danger btn-sm hidden">إزالة الصورة</button>
+            </div>
+          </div>
+
+          <div id="liveCameraBox" class="camera-stream-wrap hidden">
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <canvas id="cameraCanvas" class="hidden"></canvas>
+            <div class="camera-controls">
+              <button id="btnCaptureSnap" type="button" class="btn btn-primary btn-sm">التقاط الصورة</button>
+              <button id="btnSwitchCamera" type="button" class="btn btn-sm">تبديل الكاميرا</button>
+              <button id="btnCloseCamera" type="button" class="btn btn-danger btn-sm">إغلاق الكاميرا</button>
+            </div>
+          </div>
+          <p id="cameraError" class="field-err hidden"></p>
+        </div>
+
+        <div class="field">
+          <label for="fName">اسم المنتج *</label>
+          <input id="fName" type="text" class="input" required placeholder="مثال: حليب طازج كامل الدسم" />
+          <p id="fNameErr" class="field-err hidden"></p>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="fCategory">الفئة</label>
+            <select id="fCategory" class="input"></select>
+          </div>
+          <div class="field">
+            <label for="fLocation">موقع التخزين</label>
+            <select id="fLocation" class="input"></select>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="fQty">الكمية</label>
+            <input id="fQty" type="number" min="0" value="1" class="input tabular" />
+          </div>
+          <div class="field">
+            <label for="fUnit">الوحدة</label>
+            <select id="fUnit" class="input">
+              <option value="قطعة">قطعة</option>
+              <option value="علبة">علبة</option>
+              <option value="عبوة">عبوة</option>
+              <option value="زجاجة">زجاجة</option>
+              <option value="كيس">كيس</option>
+              <option value="شريط">شريط</option>
+              <option value="كجم">كجم</option>
+              <option value="لتر">لتر</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fAlertDays">تنبيه مخصص (يوم)</label>
+            <input id="fAlertDays" type="number" min="1" max="365" placeholder="الافتراضي" class="input tabular" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
+            <label for="fExpiry">تاريخ انتهاء الصلاحية *</label>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+              <button type="button" data-add-days="7" class="btn btn-sm date-preset">+7 أيام</button>
+              <button type="button" data-add-days="30" class="btn btn-sm date-preset">+شهر</button>
+              <button type="button" data-add-days="90" class="btn btn-sm date-preset">+3 أشهر</button>
+              <button type="button" data-add-days="180" class="btn btn-sm date-preset">+6 أشهر</button>
+              <button type="button" data-add-days="365" class="btn btn-sm date-preset">+سنة</button>
+            </div>
+          </div>
+          <input id="fExpiry" type="date" class="input tabular" required />
+          <p id="fExpiryErr" class="field-err hidden"></p>
+        </div>
+
+        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+          <label style="display:flex; align-items:center; gap:8px;">
+            <input id="fOpenedToggle" type="checkbox" style="width:17px; height:17px; accent-color:var(--primary);" />
+            المنتج مفتوح (حساب الصلاحية بعد الفتح PAO)
+          </label>
+          <div id="fOpenedFields" class="form-grid-2 hidden" style="margin-top:8px;">
+            <div class="field">
+              <label for="fOpenedDate" style="font-weight:500;">تاريخ الفتح</label>
+              <input id="fOpenedDate" type="date" class="input tabular" />
+            </div>
+            <div class="field">
+              <label for="fPaoDays" style="font-weight:500;">صالح بعد الفتح لـ (يوم)</label>
+              <input id="fPaoDays" type="number" min="1" max="1095" placeholder="مثال: 5 أو 30" class="input tabular" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="fBarcode">الباركود / SKU (اختياري)</label>
+            <input id="fBarcode" type="text" class="input tabular" placeholder="6281007001234" />
+          </div>
+          <div class="field">
+            <label for="fBatch">رقم التشغيلة Batch (اختياري)</label>
+            <input id="fBatch" type="text" class="input tabular" placeholder="LOT-2026-A1" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fNotes">ملاحظات (اختياري)</label>
+          <textarea id="fNotes" rows="2" class="input" placeholder="يحفظ مبرداً..."></textarea>
+        </div>
+
+        <div class="modal-foot">
+          <button id="btnCancelModal" type="button" class="btn">إلغاء</button>
+          <button id="btnSaveProduct" type="submit" class="btn btn-primary">حفظ المنتج</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="lightboxModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="lightboxTitle">صورة المنتج</h3>
+        <button id="btnCloseLightbox" type="button" class="btn btn-icon btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="lightboxImg" class="lightbox-img" alt="صورة المنتج المكبرة" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Guide Modal -->
+  <div id="installGuideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="modal-head">
+        <h3>طريقة التثبيت على أندرويد</h3>
+        <button id="btnCloseInstallGuide" type="button" class="btn btn-icon btn-sm">✕</button>
+      </div>
+      <div class="modal-body" style="font-size:13px; line-height:1.7;">
+        <ol style="margin:0; padding-inline-start:20px;">
+          <li>ارفع مجلد التطبيق <code>salahiyati-pwa</code> على استضافة مجانية تدعم <strong>HTTPS</strong> (مثل GitHub Pages أو Netlify أو Vercel).</li>
+          <li>افتح رابط التطبيق في متصفح <strong>Chrome</strong> على هاتف الأندرويد.</li>
+          <li>اضغط على زر <strong>تثبيت التطبيق</strong> داخل التطبيق، أو اضغط القائمة <strong>⋮</strong> ثم اختر <strong>تثبيت التطبيق (Install app)</strong> أو <strong>الإضافة إلى الشاشة الرئيسية</strong>.</li>
+          <li>بعد التثبيت، افتح التطبيق من أيقونته، وادخل إلى <strong>الإعدادات</strong> لتفعيل الإشعارات والسماح باستخدام الكاميرا عند التصوير.</li>
+        </ol>
+        <div class="modal-foot">
+          <button id="btnTriggerInstallFromGuide" type="button" class="btn btn-primary hidden">تثبيت الآن</button>
+          <button id="btnDoneInstallGuide" type="button" class="btn">حسناً</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width:380px;">
+      <div class="modal-head">
+        <h3 id="confirmTitle">تأكيد العملية</h3>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="margin:0; font-size:13px; color:var(--muted);"></p>
+        <div class="modal-foot">
+          <button id="confirmCancel" type="button" class="btn">إلغاء</button>
+          <button id="confirmOk" type="button" class="btn btn-solid-danger">تأكيد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container no-print"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
